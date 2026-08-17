@@ -121,15 +121,18 @@ public class TooltipHandler {
 
             if (cached != null && !cached.isExpired()) {
                 if (DonutAHConfig.tooltipSpacer) lines.add(Component.literal(""));
-                appendPriceLine(lines, cached, stack.getCount());
+                appendPriceLine(lines, cached, stack.getCount(), key);
             } else if (!fetching.containsKey(key)) {
                 fetching.put(key, true);
                 fetchAsync(itemName, enchants, key);
                 if (DonutAHConfig.tooltipSpacer) lines.add(Component.literal(""));
                 lines.add(Component.literal(DonutAHConfig.getFormattedPrefix() + " §7Avg: §eFetching..."));
+                // Listing cache is local — show it immediately, don't wait on /price
+                appendLowestListingLine(lines, key);
             } else {
                 if (DonutAHConfig.tooltipSpacer) lines.add(Component.literal(""));
                 lines.add(Component.literal(DonutAHConfig.getFormattedPrefix() + " §7Avg: §eFetching..."));
+                appendLowestListingLine(lines, key);
             }
 
             // Show custom label if set (server-wide, set via /donutah label)
@@ -208,12 +211,14 @@ public class TooltipHandler {
         return enchants;
     }
 
-    private static void appendPriceLine(List<Component> lines, CachedPrice cached, int stackCount) {
+    private static void appendPriceLine(List<Component> lines, CachedPrice cached, int stackCount, String key) {
         String pfx = DonutAHConfig.getFormattedPrefix();
         String col  = DonutAHConfig.getColorCode();
 
         if (cached.noData) {
             lines.add(Component.literal(pfx + " §7Avg: §cNo data"));
+            // A listing may still be cached even when the server has no average yet
+            appendLowestListingLine(lines, key);
             return;
         }
 
@@ -225,6 +230,9 @@ public class TooltipHandler {
             double stackVal = cached.avgPrice * stackCount;
             lines.add(Component.literal(pfx + " §7Stack §8(§f" + stackCount + "x§8)§7: " + col + "$" + formatPrice(stackVal)));
         }
+
+        // Cheapest listing seen at the last scan
+        appendLowestListingLine(lines, key);
 
         // Min/max range
         if (DonutAHConfig.showMinMax && (cached.minPrice > 0 || cached.maxPrice > 0)) {
@@ -242,6 +250,37 @@ public class TooltipHandler {
         if (DonutAHConfig.showVolume && cached.dailyVolume > 0) {
             lines.add(Component.literal(pfx + " §7Volume: §f" + cached.dailyVolume + " §8scans today"));
         }
+    }
+
+    /**
+     * Cheapest listing seen for this item at the last scan.
+     *
+     * Unlike the Avg/Range lines this is not an aggregate: {@code listingCache} is filled
+     * from /latest (and from our own scans), and because AH page 1 is sorted by lowest
+     * price and the scraper keeps only the first occurrence of each item+enchant combo,
+     * each entry is the cheapest listing that was on the board at scan time. It is a real
+     * asking price, but only as fresh as the last scan of that item.
+     */
+    private static void appendLowestListingLine(List<Component> lines, String key) {
+        if (!DonutAHConfig.showLowestListing) return;
+
+        DonutAH.CachedListing listing = DonutAH.listingCache.get(key);
+        if (listing == null) {
+            // Fall back to the unenchanted variant, same as the inventory-value keybind
+            int sep = key.indexOf('|');
+            if (sep >= 0 && sep < key.length() - 1) {
+                listing = DonutAH.listingCache.get(key.substring(0, sep + 1));
+            }
+        }
+        if (listing == null || listing.price <= 0) return;
+
+        String pfx = DonutAHConfig.getFormattedPrefix();
+        String col = DonutAHConfig.getColorCode();
+        StringBuilder sb = new StringBuilder(pfx + " §7Lowest: " + col + "$" + formatPrice(listing.price));
+        if (DonutAHConfig.showLowestSeller && listing.seller != null && !listing.seller.isBlank()) {
+            sb.append(" §8by §7").append(listing.seller);
+        }
+        lines.add(Component.literal(sb.toString()));
     }
 
     private static void fetchAsync(String itemName, List<String> enchants, String key) {

@@ -21,6 +21,8 @@ public class DonutAHConfig {
     public static String  prefix            = "DonutAH";
     public static PriceColor priceColor     = PriceColor.GREEN;
     public static boolean showStackValue    = true;
+    public static boolean showLowestListing = true;
+    public static boolean showLowestSeller  = false;
     public static boolean showMinMax        = false;
     public static boolean showTrend         = false;
     public static boolean showVolume        = false;
@@ -114,6 +116,8 @@ public class DonutAHConfig {
                 if (d.prefix           != null) prefix           = d.prefix;
                 if (d.priceColor       != null) { try { priceColor = PriceColor.valueOf(d.priceColor); } catch (Exception ignored) {} }
                 if (d.showStackValue   != null) showStackValue   = d.showStackValue;
+                if (d.showLowestListing != null) showLowestListing = d.showLowestListing;
+                if (d.showLowestSeller != null) showLowestSeller = d.showLowestSeller;
                 if (d.showMinMax       != null) showMinMax       = d.showMinMax;
                 if (d.showTrend        != null) showTrend        = d.showTrend;
                 if (d.showVolume       != null) showVolume       = d.showVolume;
@@ -148,6 +152,8 @@ public class DonutAHConfig {
             d.prefix           = prefix;
             d.priceColor       = priceColor.name();
             d.showStackValue   = showStackValue;
+            d.showLowestListing = showLowestListing;
+            d.showLowestSeller = showLowestSeller;
             d.showMinMax       = showMinMax;
             d.showTrend        = showTrend;
             d.showVolume       = showVolume;
@@ -178,6 +184,7 @@ public class DonutAHConfig {
     // Raw DTO for Gson serialisation (nullable fields = "not present in file")
     private static class Data {
         Boolean tooltipEnabled, showStackValue, showMinMax, showTrend, showVolume, showShulkerValue, compactNumbers, tooltipSpacer;
+        Boolean showLowestListing, showLowestSeller;
         Boolean cmdShowRange, cmdShowWeeklyAvg, cmdShowTrend, cmdShowVolume;
         String  inventoryValueKey;
         Boolean devShowRawName, devShowLabels;
@@ -223,6 +230,18 @@ public class DonutAHConfig {
                 .setDefaultValue(true)
                 .setTooltip(Component.literal("When holding a stack of 2+ items, show the total stack value below the per-unit price."))
                 .setSaveConsumer(v -> showStackValue = v)
+                .build());
+
+        tooltip.addEntry(eb.startBooleanToggle(Component.literal("Show Lowest Listing"), showLowestListing)
+                .setDefaultValue(true)
+                .setTooltip(Component.literal("Show the cheapest listing seen for this item the last time it was scanned. This is a live asking price, not an average — it can be up to a few minutes stale."))
+                .setSaveConsumer(v -> showLowestListing = v)
+                .build());
+
+        tooltip.addEntry(eb.startBooleanToggle(Component.literal("Show Lowest Listing Seller"), showLowestSeller)
+                .setDefaultValue(false)
+                .setTooltip(Component.literal("Append the seller's name to the lowest listing line. Requires 'Show Lowest Listing'."))
+                .setSaveConsumer(v -> showLowestSeller = v)
                 .build());
 
         tooltip.addEntry(eb.startBooleanToggle(Component.literal("Show Min/Max Range"), showMinMax)
